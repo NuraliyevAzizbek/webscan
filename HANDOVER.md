@@ -21,7 +21,7 @@ Kodni [LEARNING_GUIDE.md](LEARNING_GUIDE.md) bo‘yicha CLI → core transport �
 ```sh
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install "dist/release-1.1.1/webscan-1.1.1-py3-none-any.whl[workspace,pdf]"
+python -m pip install "dist/release-final-1.1.1/webscan-1.1.1-py3-none-any.whl[workspace,pdf]"
 webscan doctor
 webscan workspace init
 webscan workspace create-user analyst
@@ -30,7 +30,7 @@ webscan workspace serve
 
 Ikkinchi terminalda shu virtual muhitdan `webscan workspace work` ishlating. `--once` biror ishni olishga ko‘pi bilan bir urinish qiladi. API tavsifi `http://127.0.0.1:8766/api/v1/openapi.json`. Lokal laboratoriya uchun `webscan scan http://127.0.0.1:8765 --deadline 5 --format json`.
 
-Windows’da `./.venv/Scripts/Activate.ps1` bilan muhitni faollashtiring. 1.0.0 uchun Linux/Python 3.12 testlari bajarildi; Mac va Windows 1.0.0 runtime sinovi hali ochiq. Production WSGI factory uchun mavjud Gunicorn va Docker tartibi [DEPLOYMENT.md](DEPLOYMENT.md) da. Docker runtime ushbu hostda **NOT TESTED**.
+Windows’da `.venv/Scripts/Activate.ps1` orqali muhitni faollashtiring. [GitHub Actions 51659384389](https://github.com/NuraliyevAzizbek/webscan/actions/runs/51659384389) · `e97b05b` · 9/9. Docker smoke o‘tdi. Joylashtirish bo‘yicha [qo‘llanma](DEPLOYMENT.md) mavjud.
 
 ## Migratsiya va tiklash
 
@@ -62,7 +62,7 @@ Chromium smoke Node.js 22+ va Chromium/Chrome bilan vaqtinchalik katalogdan ishl
 
 ## Ma’lum chegaralar va ochiq ishlar
 
-HTTP budget odatda kooperativ; 0.10.0 da `--strict-deadline` ixtiyoriy protsess chegarasini beradi. Bloklangan DNS yoki bitta OS/TLS o‘qishiga qat’iy devor-soati kafolati mavjud emas. Bunday tekshiruvlar tugamaganda coverage `NOT_TESTED` bo‘ladi. Dashboard oflayn HTML va importni, explicit opt-in rejimida esa fixed local lab HTTP(S) tahlilini ham boshqaradi. Mahalliy Nmap CLI’dan tashqari tashqi vositalarning faol ijrosi, dinamik DOM va umumiy public deployment ochiq. Avtomatik purge standart ish rejimida ishlamaydi. Formal accessibility audit, katta parallel ko‘p kunlik SQLite yuki va boshqa platformalar alohida tasdiq talab qiladi. Joriy holat, sabab, yetishmayotgan qism, dependency va acceptance criteria [PENDING.md](PENDING.md) da.
+HTTP deadline odatda kooperativ. Qat’iy rejimda alohida worker ishlaydi. Workspace import va oflayn HTML tahlilini boshqaradi. Lokal laboratoriya chegaralari [SECURITY.md](SECURITY.md) da. Ixtiyoriy URL web skani mavjud emas. [MIT litsenziyasi](LICENSE) tasdiqlangan. Pillow advisorysi ochiq. URL orqali web tekshiruv [v1.2.0 rejasida](ROADMAP.md). Tagdan avval commit daraxtini RELEASE_NOTES.md dagi Git tree bilan solishtiring.
 
 0.10.0 yangi CLI imkoniyatlari va yangilash tartibi: [UPDATE_0.10.0.md](UPDATE_0.10.0.md).
 

@@ -5,7 +5,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     WEBSCAN_LOCAL_DATABASE=/data/workspace.sqlite3
 
 WORKDIR /app
-COPY pyproject.toml README.md MANIFEST.in ./
+COPY pyproject.toml README.md LICENSE MANIFEST.in ./
 COPY src ./src
 RUN pip install --no-cache-dir ".[workspace,pdf]" "gunicorn==27.0.1" \
     && mkdir -m 0700 /data \

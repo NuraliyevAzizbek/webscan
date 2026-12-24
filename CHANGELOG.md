@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- WebScan uchun MIT litsenziyasi tanlandi. LICENSE wheel, sdist va Docker yig‘ilishiga kiritildi. Uchinchi tomon litsenziyalari o‘zgarmadi.
+
+- [GitHub Actions 51659384389](https://github.com/NuraliyevAzizbek/webscan/actions/runs/51659384389) · `e97b05b` · 9/9. Ubuntu, macOS, Windows, Python 3.10/3.13, Chromium, SSLyze va Docker sinovlari o‘tdi.
+- Inglizcha README, o‘zbekcha README.uz, beshta lokal ekran tasviri va yangilangan yo‘l xaritasi tayyorlandi. PDF dependency bo‘yicha ochiq advisory [SECURITY.md](SECURITY.md#pillow-1300) da.
+
 - Python 3.10 da katta HTML topshirig‘i worker stdin oqimida qolib ketmasligi uchun uzatish bir marta bajariladi. Bekor qilish va deadline saqlandi.
 - Ubuntu CI Chromium sandboxini oldindan tekshiradi. AppArmor cheklovi aniqlansa, faqat sinov brauzeriga vaqtinchalik user namespace ruxsati beriladi.
 

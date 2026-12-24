@@ -1,161 +1,141 @@
 # WebScan
 
-WebScan v1.1.1 ruxsat berilgan HTTP(S) sahifalarning konfiguratsiyasini baholaydi. CLI bir yoki bir nechta sahifadagi kuzatuvlarni manba va dalillari bilan saqlaydi. Ixtiyoriy Django paneli tekshiruv tarixini jamoa bilan ko‘rib chiqishga yordam beradi.
+[![WebScan CI](https://github.com/NuraliyevAzizbek/webscan/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/NuraliyevAzizbek/webscan/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## Talablar va o‘rnatish
+**v1.1.1** · Python 3.10+ · Linux, macOS and Windows
 
-Python 3.10 yoki yangiroq va pip kerak. Quyidagi misollar macOS/Linux uchun. Windows PowerShell’da muhitni `.venv\Scripts\Activate.ps1` bilan faollashtiring.
+**English** · [O‘zbekcha](README.uz.md) · [Quick start](#quick-start) · [Security policy](SECURITY.md)
+
+## Project overview
+
+WebScan is a Python CLI for reviewing HTTP responses and TLS configuration on authorized sites. Assess one URL or a short list of pages, trace observations back to their evidence, and review changes over time. An optional Django workspace provides a dashboard and REST API for managing results.
+
+## Project objectives
+
+- Make the network activity of each assessment explicit.
+- Keep page evidence and tool provenance when grouping related observations.
+- Distinguish an observed configuration issue from an untested control or a confirmed vulnerability.
+
+## Key features
+
+A single HTTP capture can feed multiple analyzers. Multi-page reports retain per-page status, errors and timings alongside origin-level results. Saved assessments support comparison and export without contacting the target again.
+
+## Supported security modules
+
+**Direct URL** means a tool connects to the target. **Passive** describes analysis of captured data. **Offline** uses supplied artifacts. **Import-only** reads existing results from external targets. **Local lab** commands run separately against constrained local fixtures.
+
+| Module | Mode | Evidence and limits |
+| --- | --- | --- |
+| Security Headers | Native, passive | Header presence, values and technology disclosures |
+| Cookie Security | Native, passive | Cookie attributes and likely session or CSRF role. Names alone do not establish purpose |
+| Native TLS | Native, direct URL | Negotiated protocol, cipher and certificate |
+| HTML Security | Native, passive or offline | Forms, mixed content, resource declarations and integrity metadata |
+| Response Policy | Native, passive | Observed CORS and cache policy |
+| SSLyze | Direct URL, import, local lab | Opt-in HTTPS inventory using additional TLS connections |
+| WhatWeb | Direct URL, import, local lab | Opt-in single-page technology fingerprinting |
+| Playwright | Offline, local lab | Captured DOM review and a separate sandboxed browser lab |
+| OWASP ZAP | Passive, import, local lab | HAR-based passive analysis without replay, or supplied alerts |
+| Nuclei | Passive, import, local lab | Fixed offline response rules or supplied results |
+| Nmap | Import-only, local lab | XML host, port and service inventory |
+| SQLMap | Import-only, local lab | Supplied CSV results |
+| Nikto | Import-only, local lab | Supplied JSON observations |
+| pip-audit | Import, opt-in local environment | Python dependency advisories. A live lookup can contact an advisory service |
+
+Availability depends on installed packages and executables. Use `webscan doctor` and `webscan modules` to check the local environment.
+
+![Module availability in a local terminal](docs/images/cli.png)
+
+## Architecture diagram
+
+```mermaid
+flowchart LR
+    CLI[Typer CLI] --> Scope[URL and scope checks]
+    Scope --> HTTP[HTTP capture]
+    Scope --> TLS[Origin TLS checks]
+    HTTP --> Native[Native response analysis]
+    HTTP --> Passive[Optional passive adapters]
+    Files[Local evidence] --> Import[Import adapters]
+    Native --> Results[Findings and coverage]
+    Passive --> Results
+    TLS --> Results
+    Import --> Results
+    Results --> Reports[Reports and history]
+    Reports -->|Explicit import| Workspace[Django workspace]
+    UI[Dashboard] <--> API[REST API]
+    API <--> Workspace
+    Workspace <--> DB[(SQLite)]
+    Workspace --> Worker[Offline HTML worker]
+    Worker --> Workspace
+```
+
+## Installation
+
+Use Python 3.10 or newer. CI exercises 3.10 and 3.13. The examples use a POSIX shell from the repository root.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[workspace,pdf]"
 webscan version
-webscan doctor
-webscan modules
 ```
 
-Faqat CLI uchun `python -m pip install .` yetadi. Chromium va SSLyze kerak bo‘lsa `python -m pip install ".[browser,tls-lab]"` va `python -m playwright install chromium` bajaring. ZAP, Nuclei va WhatWeb alohida o‘rnatiladi.
+On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. For just the CLI, install with `python -m pip install .`. See the [PDF dependency advisory](SECURITY.md#pillow-1300) before enabling PDF export. Optional browser and TLS packages are listed under [Testing](#testing-and-cicd).
 
-## Tez boshlash
+## Quick start
 
-Birinchi terminalda faqat sinov uchun ochiq fayllar joylangan katalogni ulashing. Loyiha ildizini server orqali tarqatmang.
+Start a loopback server in a separate terminal. Serve only the disposable directory created below.
 
 ```sh
 demo=$(mktemp -d)
-printf '%s' '<title>Local</title>' > "$demo/index.html"
-mkdir "$demo/about"
-cp "$demo/index.html" "$demo/about/index.html"
+printf '%s' '<title>Local demo</title><h1>Home</h1>' > "$demo/index.html"
+printf '%s' '<title>Guide</title>' > "$demo/guide.html"
 python -m http.server 8000 --bind 127.0.0.1 --directory "$demo"
 ```
 
-Ikkinchi terminalda virtual muhitni faollashtiring. Natijalar uchun yangi katalog ishlating.
+In a second terminal, activate the environment and run:
+
+```sh
+webscan scan http://127.0.0.1:8000/ --profile quick
+```
+
+Stop the fixture server with Ctrl+C when finished. All screenshots below use loopback data.
+
+## CLI usage
+
+| Command | Purpose |
+| --- | --- |
+| `webscan scan --help` | Inspect modules, limits and output options |
+| `webscan config --file scope.json` | Validate a local configuration |
+| `webscan discover` | Review local HTML or sitemap candidates before approving URLs |
+| `webscan history reports` | List saved history |
+| `webscan compare before.json after.json --json` | Compare compatible reports and coverage |
+
+## Single-page scanning
 
 ```sh
 mkdir -p reports
-webscan scan --help
-webscan scan http://127.0.0.1:8000/ --profile quick --parallel --format json -o reports/scan.json
-webscan report reports/scan.json --format html -o reports/scan.html
-webscan report reports/scan.json --format csv -o reports/scan.csv
-webscan report reports/scan.json --format pdf -o reports/scan.pdf
+webscan scan http://127.0.0.1:8000/ --profile quick --format json -o reports/scan.json
 ```
 
-## Arxitektura va modul chegaralari
+The quick profile reviews headers, cookies and response policy. Standard adds HTML and native TLS. Passive uses the HTTP analyzers plus Playwright, ZAP and Nuclei, which require separate setup. Direct SSLyze and WhatWeb runs require explicit authorization and redirects disabled.
 
-Typer komandalarini `cli.py` qabul qiladi. `core/` URL, ruxsat doirasi, transport va ijroni, `modules/` tahlilni, `integrations/` adapterlarni, `reporting/` eksportni boshqaradi. `workspace/` Django va REST API qismini ajratib turadi. [Arxitektura](ARCHITECTURE.md) oqimlar va ma’lumotlar modelini tushuntiradi.
-
-| Rejim | Amaliy chegarasi |
-| --- | --- |
-| Direct URL | HTTP GET va HTTPS uchun TLS diagnostikasi. SSLyze va bir sahifali WhatWeb qo‘shimcha ulanishlar ochadi. Ular uchun `--confirm-authorized` va `--no-follow-redirects` kerak. |
-| Passiv | Olingan javobdan header, cookie, HTML va cache siyosati o‘qiladi. Playwright, ZAP va Nuclei tanlansa, lokal nusxa tahlil qilinadi. |
-| Offline | `discover`, `inspect-html`, `inspect-browser` va inventar importi berilgan fayllar bilan ishlaydi. |
-| Import-only | `report --source-format` mavjud tashqi hisobotni o‘qiydi. Nmap XML, Nikto JSON va SQLMap CSV importida vositalar ishga tushmaydi. |
-| Local-lab | Alohida `*-lab` buyruqlari belgilangan lokal muhit va vositalarga bog‘liq. Bajarilmagan tekshiruv muvaffaqiyat dalili bo‘la olmaydi. |
-
-`--parallel` bitta javobni ko‘pi bilan uch ishchi bilan tahlil qiladi. Uni `--deadline` bilan birga berib bo‘lmaydi. Korrelyatsiya bir muammo bo‘yicha mos kuzatuvlarni guruhlaydi. Guruh soni va har sahifadagi kuzatuvlar soni turlicha bo‘lishi mumkin.
-
-## Bir origindagi sahifalarni tekshirish
-
-Faqat tekshirishga ruxsat berilgan manzillarni kiriting. Quyidagi misolda lokal HTTP server 8000-portda ishlashi kerak.
+## Multi-page scanning
 
 ```sh
-printf '%s\n' http://127.0.0.1:8000/ http://127.0.0.1:8000/about/ > pages.txt
-webscan scan http://127.0.0.1:8000 --pages-file pages.txt
-webscan scan http://127.0.0.1:8000 --pages-file pages.txt -sh --html --format json -o pages.json
-webscan scan http://127.0.0.1:8000 --pages-file pages.txt --format html -o pages.html
+printf '%s\n' http://127.0.0.1:8000/ http://127.0.0.1:8000/guide.html > pages.txt
+webscan scan http://127.0.0.1:8000/ --pages-file pages.txt --profile quick --parallel
 ```
 
-Asosiy URL originni belgilaydi. Faqat ro‘yxatdagi sahifalar tartib bilan GET orqali olinadi. UTF-8 fayl 64 KiB gacha, har qatorda bitta to‘liq HTTP(S) URL, jami 1–20 ta. Bo‘sh va `#` bilan boshlangan qatorlar tashlab ketiladi. 20 qatorlik limit takroriy manzillarni ham hisoblaydi. Bir xil origin, path va query uchun GET bir marta bajariladi, fragment hisobga olinmaydi. Sxema, host, port va konfiguratsiyadagi ruxsatlar barcha qatorlar uchun oldindan tekshiriladi. Havolalar avtomatik ochilmaydi.
+The base URL sets the origin. Supply 1–20 full URLs in a UTF-8 file up to 64 KiB. Scheme, host and port must match. Duplicate entries count toward the limit but identical requests are deduplicated. Origin checks run once. Progress goes to stderr.
 
-Kamida bitta HTTP moduli kerak. `--timeout` ulanishga, `--deadline` butun tekshiruvga tegishli. `--parallel` bitta javob tahlilchilariga taalluqli. TLS va alohida tanlangan `--sslyze --confirm-authorized` origin uchun bir martadan ishlaydi. SSLyze qo‘shimcha TLS ulanishlari ochadi. Faqat GET uchun `-sh --cookies --html --response-policy` tanlang. Tashqi vositalar bilan redirect o‘chirilgan bo‘lishi kerak.
+![Local two-page scan with per-module timings](docs/images/scanner.png)
 
-Progress va statistika stderr oqimiga yoziladi. JSON ichida `origin`, `pages`, `unattempted`, `statistics`, `module_seconds` va `correlations` mavjud. Indekslar noldan boshlanadi. Modul vaqtiga sahifani yuklash kirmaydi. Xatoda qisman hisobot saqlanadi va chiqish kodi 1 bo‘ladi. HTTP 404 ham kuzatilgan javob hisoblanadi. URL va dalillar hisobotda qoladi, maxfiy qiymatlarni URL ga kiritmang.
+## Parallel analysis
 
-Ko‘p sahifali rejim terminal, HTML, JSON, CSV va PDF bilan ishlaydi. PDF uchun ReportLab va `-o` kerak. HTML da xavf darajasi va modul filtrlarini ishlating. JSON sahifalar va guruhlarni saqlaydi. CSV, PDF va `--history` sahifa kuzatuvlarini umumiy ro‘yxatga chiqaradi. Saqlangan `webscan-pages-v1` JSONni `webscan report` bilan qayta eksport qilish yoki `webscan compare` orqali taqqoslash mumkin. Qamrov yetarli bo‘lmasa yo‘qolgan topilma tuzatilgan hisoblanmaydi.
+`--parallel` runs up to three analyzers on the same captured response. Page retrieval and network tools remain sequential. Individual module times can overlap. Use per-tool `--timeout` with parallel analysis. An assessment-wide `--deadline` requires sequential mode.
 
-WhatWeb, tashqi hisobotlarni scan ichiga qo‘shish, `--strict-deadline`, `--workspace-target` va `--show-headers` bir sahifali rejimda qoladi. Yig‘ma JSONni workspace ga alohida import qilish mumkin.
-
-## Sahifalarni oldindan ko‘rib chiqish
-
-Saqlangan UTF-8 HTML yoki XML sitemapdan foydalaning. Har bir fayl 1 MiB gacha, har manbada 2000 tagacha havola, yakuniy ro‘yxatda 20 tagacha URL qabul qilinadi. Buyruq tarmoqqa chiqmaydi. Misolda lokal fayllar va ko‘rsatilgan sahifalar oldindan mavjud bo‘lishi kerak.
-
-```sh
-webscan discover http://127.0.0.1:8000/ --html-file index.html --sitemap sitemap.xml
-webscan discover http://127.0.0.1:8000/ --html-file index.html --sitemap sitemap.xml \
-  --approve http://127.0.0.1:8000/about -o approved.txt
-webscan scan http://127.0.0.1:8000 --pages-file approved.txt --profile quick
-```
-
-`--approve` ni har bir ko‘rib chiqilgan URL uchun takrorlang. Faqat topilgan aniq manzillar yangi faylga yoziladi. Mavjud fayl almashtirilmaydi. Boshqa origin, query, download, template va ayrim holat o‘zgartiruvchi yo‘llar chiqarib tashlanadi. Yo‘l nomi orqali server xatti-harakatini kafolatlab bo‘lmaydi. Foydalanuvchi URLlarning xavfsizligini va vakolatini tekshiradi. `discovered` va `approved` tahlil natijasi hisoblanmaydi.
-
-## Profillar va lokal dalillar
-
-| Profil | Nimalar ishga tushadi |
-| --- | --- |
-| `quick` | headers, cookies, response-policy |
-| `standard` | Besh native modul, shu jumladan TLS |
-| `passive` | To‘rt HTTP moduli, lokal Playwright, ZAP va Nuclei. Tashqi vositalar o‘rnatilgan bo‘lishi kerak |
-
-Profilni native modullar ro‘yxati bilan birga bermang. Hech qaysi profil SSLyze yoki WhatWeb ni o‘zidan-o‘zi tanlamaydi. `webscan doctor` va `webscan modules` paket yoki executable mavjudligini ko‘rsatadi. Ishlash holatini tegishli test bilan tekshiring. URL adapterlari uchun `WEBSCAN_ZAP_BIN`, `WEBSCAN_NUCLEI_BIN`, `WEBSCAN_BUNDLE_BIN` va `WEBSCAN_WHATWEB_DIR` orqali ishonchli mutlaq yo‘lni ko‘rsating.
-
-```sh
-webscan dependencies --origin http://127.0.0.1:8000 --requirements requirements.txt
-webscan dependencies --origin http://127.0.0.1:8000 --pipfile-lock Pipfile.lock
-webscan dependencies --origin http://127.0.0.1:8000 --sbom bom.json
-```
-
-Mos ravishda `name==version`, Pipfile.lock ichidagi `default` aniq versiyalari va CycloneDX JSON `library` yozuvlari o‘qiladi. Import paketlarni o‘rnatmaydi, tashqi advisory xizmatiga murojaat qilmaydi. Lokal inventar masofaviy joylashtirishni isbotlamaydi.
-
-## Passiv tekshiruvlar va modul vaqti
-
-```sh
-webscan scan http://127.0.0.1:8000 -sh -ck -html -rp
-webscan scan http://127.0.0.1:8000 --pages-file pages.txt -sh -ck -html -rp -z -nu --no-follow-redirects --format json -o passive.json
-```
-
-Ikkinchi buyruq uchun ZAP va Nuclei lokal o‘rnatilgan bo‘lishi kerak. ZAP olingan javobning HAR nusxasini so‘rovni takrorlamasdan tahlil qiladi. Nuclei HTTP 200 javobi uchun 11 tagacha qat’iy offline qoidani ishlatadi. Nosniff qiymati, HTML/XHTML uchun CSP, Referrer-Policy, Permissions-Policy va tegishli framing hamda HTTPS DNS uchun HSTS sarlavhalari yo‘qligi tekshiriladi. COOP, COEP, CORP, Cache-Control mavjudligi va alohida cookie atributidagi SameSite=None kuzatuvdir. Moslik qaytmasa SKIPPED chiqadi. Import qilingan natijalar alohida qoladi.
-
-Cookie nomi uning ehtimoliy vazifasini bildiradi. CSRF cookie uchun JavaScript orqali o‘qish zarur bo‘lishi mumkin. HttpOnly yo‘qligi bunday holatda kuzatuv sifatida beriladi. Forma manzili, meta referrer, resurs siyosati va kesh deklaratsiyalari statik tahlil qilinadi. Forma yuborilmaydi.
-
-Terminal va HTML modul vaqtlarini soniyalarda ko‘rsatadi. JSON dagi `module_seconds` faqat boshlangan modullarni qamraydi. Ko‘p sahifali hisobotning yuqori darajasida vaqtlar modul bo‘yicha yig‘iladi. Parallel modullar vaqtlari yig‘indisi umumiy davomiylikdan oshishi mumkin.
-
-## Konfiguratsiya va scope
-
-`webscan config` standart qiymatlarni ko‘rsatadi. `webscan config --file scope.json` faylni validatsiya qiladi. `--target URL` target doirasini ulanishsiz tekshiradi. Quyidagi namunani ishlatish mumkin.
-
-```json
-{
-  "require_scope": true,
-  "allowed_origins": ["http://127.0.0.1:8000"],
-  "modules": ["headers", "cookies", "response-policy", "html"],
-  "timeout": 5,
-  "follow_redirects": true,
-  "max_redirects": 3,
-  "max_response_size": 5242880,
-  "connect_retries": 1,
-  "request_interval": 0.5
-}
-```
-
-- `allowed_origins` sxema, host va portni solishtiradi. Doiradan tashqaridagi manzil ulanishdan oldin rad etiladi. Bo‘sh ro‘yxat qo‘shimcha origin cheklovisiz bitta targetni qabul qiladi. Takrorlangan JSON maydonlari xato hisoblanadi. `require_scope: true` bo‘sh allowlistni rad etadi. Ekvivalent IPv6 yozuvlari bitta origin sifatida taqqoslanadi.
-- Redirectlar faqat bir xil origin doirasida kuzatiladi. Kuzatiladigan redirect tanasi o‘qilmaydi, yakuniy javob tanasiga hajm chegarasi qo‘llanadi.
-- `timeout` HTTP va TLS socketlariga uzatiladi. `--deadline 5` yoki JSON `"deadline": 5` ixtiyoriy kooperativ umumiy budjet beradi. HTTP so‘rovi, TLS connect va handshake timeout’lari qolgan budjetga qisqaradi. Oddiy rejim kooperativ qoladi. Ixtiyoriy process-isolated rejim uchun `--deadline 10 --strict-deadline` bering. Unda worker startup ham budjetga kiradi; parent ishni tugatadi, tugallangan checkpointlarni saqlaydi. Process cleanup va eksport qo‘shimcha vaqt olishi mumkin. `--show-headers` strict rejimda mavjud emas.
-- `connect_retries` GET va HEAD ulanish timeoutidan keyingi takroriy urinishlar soni. Standart qiymat `0`. `request_interval` bitta HTTP klientidagi ketma-ket so‘rovlar boshlanishi orasidagi minimal soniyalarni belgilaydi.
-- CLI’dagi `--timeout`, `--module`, `--max-response-bytes`, `--follow-redirects` va `--no-follow-redirects` konfiguratsiyadagi mos qiymatdan ustun turadi.
-
-## Mahalliy tarix va taqqoslash
-
-```sh
-webscan scan http://127.0.0.1:8000 --history ./reports
-webscan history ./reports --limit 10
-webscan compare ./reports/BEFORE.json ./reports/AFTER.json --json
-```
-
-`--history` ixtiyoriy. Yangi fayl har bir skanning filtrlanmagan nusxasini saqlaydi, jumladan skan xatolari va qamrovni. Katalogga saqlangan haqiqiy fayl nomlarini `webscan history` orqali oling. Tarix fayllarida URL va tahlil dalillari bo‘lishi mumkin.
-
-`compare` bir xil target va mos yakuniy URL uchun xavf, status va confidence o‘zgarishini ko‘rsatadi. Takroriy HTML dalillari va cookie tartibining o‘zgarishi topilmaning sun’iy ko‘payishiga olib kelmasligi uchun resurs yoki cookie scope’i hisobga olinadi. `NO_LONGER_OBSERVED` shu skanda dalil qayta kuzatilmaganini bildiradi. Module tekshirilmagan yoki eski/filtrlangan hisobotda dalil yetarli bo‘lmasa, natija `UNVERIFIED_*` bo‘ladi.
-
-## Ixtiyoriy mahalliy workspace
+## Web Dashboard
 
 ```sh
 webscan workspace init
@@ -163,29 +143,62 @@ webscan workspace create-user analyst
 webscan workspace serve
 ```
 
-Boshqa terminalda `webscan workspace work` ishga tushiring. Brauzerda `http://127.0.0.1:8766/` ni oching. Dashboard’da project a’zoligi, asset inventari, finding review va CVSS 3.1 Base, standartlar matritsasi, audit, scan taqqoslash va portfel hisobotlari mavjud. Panelda tuzatish muddati, shaxsiy xabarnomalar, 30 kunlik kuzatuv dinamikasi, oflayn profillar va inglizcha/o‘zbekcha navigatsiya qo‘shildi. **Offline jobs** bo‘limida saqlangan target uchun mahalliy HTML faylni yuboring. Tahlil HTML deklaratsiyalari bilan cheklangan va natija scan tarixiga tushadi.
+Open [the local dashboard](http://127.0.0.1:8766/) and sign in. Run `webscan workspace work` in a separate terminal for queued offline HTML jobs. The dashboard manages imported assessments, review states, projects, remediation and trends. **Arbitrary URL scanning from the web UI is unavailable in v1.1.1.**
 
-`serve` mahalliy ishlanma va tekshiruv serveridir. Gunicorn va Compose konfiguratsiyasi, zaxira olish hamda xavfsiz restore komandalari [DEPLOYMENT.md](DEPLOYMENT.md) da. Retention uchun `webscan workspace retention-plan --project 1` rejasini ko‘ring. O‘chirish uchun alohida buyruq, yangilanmagan qisqa muddatli tasdiq va loyiha egasining paroli kerak. API rollari va endpointlar [API_DOCUMENTATION.md](API_DOCUMENTATION.md) da.
+![Dashboard after importing one local scan](docs/images/dashboard.png)
 
-REST API manzili `http://127.0.0.1:8766/api/`. Django sessiyasi, yozish uchun CSRF va loyiha ruxsatlari talab qilinadi. Workspace importida loyiha va target mosligini tekshiring. API orqali ixtiyoriy URL skaneri ishga tushirilmaydi.
+![Finding detail and review history](docs/images/finding.png)
 
-## Sinov va paket
+## REST API
+
+The default base is `http://127.0.0.1:8766/api/`. Check readiness with `GET /api/health/`. Protected endpoints use Django sessions and project permissions. Writes require CSRF protection. See [API documentation](API_DOCUMENTATION.md) for imports, roles and offline jobs.
+
+## Report formats
+
+Keep JSON for page structure and correlation groups. HTML provides a filterable view. CSV and PDF provide flattened exports. Re-exporting a saved report does not rerun the assessment.
 
 ```sh
-python -m pip install ".[dev,workspace,pdf,quality]" build
-python -m pip check
-python -m pytest -q -rs
-python -m coverage run -m pytest -q -rs
-python -m coverage report
-python -m build
+webscan report reports/scan.json --format html -o reports/scan.html
+webscan report reports/scan.json --format csv -o reports/scan.csv
+webscan report reports/scan.json --format pdf -o reports/scan.pdf
 ```
 
-[Sinov qo‘llanmasi](TESTING.md) ixtiyoriy vositalar va loopback sinovlarini ajratadi. [Reliz tekshiruvi](RELEASE_VERIFICATION.md) joriy natijalarni, [PENDING](PENDING.md) ochiq masalalarni ko‘rsatadi.
+![HTML report from a loopback HTTP assessment](docs/images/html-report.png)
 
-## Xavfsizlik va mas’uliyat
+## Testing and CI/CD
 
-Faqat egasi aniq ruxsat bergan URL va vositalarni ishlating. GET ham server holatini o‘zgartirishi mumkin. Origin tekshiruvi DNS yoki tarmoq izolyatsiyasini kafolatlamaydi. Port, versiya yoki header kuzatuvi zaiflikni o‘zi tasdiqlamaydi. URL, HAR, tarix, baza va eksportlarni maxfiy saqlang. Avtomatik niqoblash erkin matndagi barcha sirlarni aniqlay olmaydi. [Xavfsizlik siyosati](SECURITY.md) va [o‘zgarishlar](CHANGELOG.md) bilan tanishing.
+```sh
+python -m pip install ".[dev,workspace,pdf,quality,browser,tls-lab,audit]"
+python -m playwright install chromium
+python -m pip check
+WEBSCAN_REQUIRE_LOOPBACK=1 WEBSCAN_RUN_BROWSER=1 python -m pytest -q -rs
+```
 
-## Litsenziya
+The local suite has 309 tests. [Run 51659384389](https://github.com/NuraliyevAzizbek/webscan/actions/runs/51659384389) passed all nine jobs at `e97b05b`, including the OS and Python matrix, scoped quality checks, Chromium and SSLyze integration tests, and Docker smoke testing. CI builds packages. Publishing is manual.
 
-LICENSE fayli mavjud emas. Qayta tarqatish shartlarini loyiha egasi belgilaydi.
+## Security model
+
+Use WebScan only with explicit permission. Validate origins before scanning, including redirect destinations. Configure `require_scope` and `allowed_origins` for an explicit allowlist. A GET request can change server state. Keep credentials out of URLs and review exports before sharing them.
+
+## Known limitations
+
+- Origin checks do not provide DNS pinning or network isolation.
+- Static observations cannot establish exploitability. Missing tool coverage must be reviewed separately.
+- The workspace server is intended for local use. The optional PDF dependency has an [open advisory](SECURITY.md#pillow-1300).
+- External binaries, platform support and lab prerequisites vary by tool.
+
+## Roadmap
+
+[The v1.2.0 proposal](ROADMAP.md) covers authorized web-based assessments, isolated execution and job controls. These are future design goals.
+
+## Documentation
+
+[Architecture](ARCHITECTURE.md) · [User guide](USER_GUIDE.md) · [Testing](TESTING.md) · [Deployment](DEPLOYMENT.md) · [Security](SECURITY.md) · [Release verification](RELEASE_VERIFICATION.md) · [Open issues](PENDING.md) · [Changelog](CHANGELOG.md)
+
+## License
+
+WebScan is distributed under the [MIT License](LICENSE). Copyright (c) 2026 Azizbek Nuraliyev. Third-party dependencies retain their own licenses.
+
+## Author
+
+[Azizbek Nuraliyev](https://github.com/NuraliyevAzizbek)

@@ -2,8 +2,8 @@
 
 ## 1.1.1 reliz qarori · 2026-12-25
 
-- **PENDING** PDF muhitida Pillow 13.0.0 uchun GHSA-rr9w-vmjp-9cg9 ochiq. Tuzatilgan versiya chiqqanda pip-audit va PDF testlarini takrorlash yoki qoldiq xavf bo‘yicha qarorni hujjatlashtirish kerak.
-- **NOT TESTED** Masofaviy GitHub Actions, boshqa platformalar va ushbu auditda Docker. Bu nusxada Git tarixi va LICENSE yo‘q. Litsenziya bo‘yicha qaror egaga tegishli.
+- **PENDING** `webscan[pdf] → ReportLab 4.5.1 → Pillow 13.0.0`. CVE-2026-137940 bo‘yicha [advisory](SECURITY.md#pillow-1300) ochiq. Tuzatilgan versiya e’lon qilinmagan. pip-audit 1 ta muammo qaytardi. Mos yangilanishdan keyin audit va PDF testlarini takrorlash kerak.
+- **COMPLETED** [MIT litsenziyasi](LICENSE) tasdiqlandi. Pillow advisorysi ochiq. [GitHub Actions 51659384389](https://github.com/NuraliyevAzizbek/webscan/actions/runs/51659384389) · `e97b05b` · 9/9. Har bir release tagi uchun tegishli commitning 9/9 CI natijasi talab qilinadi.
 - **PARTIAL** CI Ruff va mypy qamrovi cheklangan. Keng Ruff tekshiruvi 206 signal va formatlash uchun 49 fayl ko‘rsatdi.
 - Quyidagi rivojlantirish bandlari tarixiy. Yangi funksiya bu relizga kirmaydi. Joriy test dalili [reliz tekshiruvida](RELEASE_VERIFICATION.md).
 
@@ -19,7 +19,7 @@
 | Adapter variantlari | PARTIAL | Yettita format, hajm chegaralari va normalizatsiya | ZAP boshqa shablonlari, Nuclei HTTP’dan boshqa protokollar, SSLyze to‘liq sertifikat deployment, eski Nikto va SQLMap custom formatlar | JSON, JSONL, XML va CSV format namunalari | Har format versiyasi uchun ijobiy va buzilgan fixture, provenance saqlanishi |
 | CORS dinamik baholash | PARTIAL | Bitta ko‘rilgan javob va supplied HAR’dagi distinct origin/preflight metadata | Brauzer enforcement, authorization va to‘liq origin/method/header policy tasdiqlanmaydi | HAR | Offline fixture o‘tdi; faol request generatsiyasi mavjud emas |
 | Full TLS inventari | PARTIAL | Bitta kelishilgan protokol, cipher va sertifikat, SSLyze importi | 1.1.0 SSLyze fixed local lab TLS versiyalari va cipher inventari jonli sinovdan o‘tdi; full application TLS compliance emas | SSL, cryptography, SSLyze formatlari | Ruxsatli capture’da protokol qamrovi va noma’lum holatlar |
-| Dinamik DOM va tarmoq SRI | PARTIAL | Statik HTML, lokal SRI va supplied DOM/HAR exact base64 bytes taqqoslash | 1.1.0 bounded browser-lab implementatsiyasi bor, Chromium runtime NOT TESTED; full enforcement tasdiqlanmaydi | DOM, HAR, hashlib | Match/mismatch/partial/mixed HAR regressiyalari o‘tdi |
+| Dinamik DOM va tarmoq SRI | PARTIAL | Chromium loopback va lokal DOM/HAR | Ixtiyoriy sayt brauzer sessiyasi yo‘q | Playwright | Lokal integratsiya o‘tdi |
 | Native umumiy deadline | PARTIAL | Kooperativ deadline va yangi ixtiyoriy process-isolated `--strict-deadline`, atomar checkpoint va child termination | OS startup/cleanup/eksport qat’iy devor-soati kafolati emas; Mac/Windows runtime va maxsus DNS bloklanish sinovi ochiq | Python multiprocessing, Requests/SSL | Linux loopback, bloklangan child va simulyatsiya qilingan resolver fixture o‘tdi; Mac/Windows va real bloklangan resolver sinovi qolgan |
 | Tarmoq scope | PARTIAL | Origin allowlist va same-origin redirect | CIDR va DNS pinning qo‘shilmagan | OS resolver va transport | IPv4/IPv6, rezolyutsiya o‘zgarishi va redirect regressiyalari |
 
@@ -40,12 +40,12 @@
 
 | Funksiya | Status | Mavjud implementatsiya | Yetishmayotgan qism va sabab | Dependency | Yetishmayotgan sinov va qabul mezoni |
 | --- | --- | --- | --- | --- | --- |
-| Docker/Compose | NOT TESTED | Gunicorn WSGI, non-root user, loopback port, volume, health va tarmoqsiz worker | Joriy hostda container engine yo‘q | Docker Engine va Compose | CI container-smoke qo‘shildi; actual build, image audit, non-root, localhost/health, worker, volume restart hali tekshiriladi |
-| Linux, Windows va GitHub Actions | NOT TESTED | Linux/macOS/Windows Python 3.10 va 3.13 CI matritsasi | 1.0.0 macOS arm64 foydalanuvchi tomonidan ishlatilgan; 1.1.0 Linux / Python 3.12 sinovi bajarilgan. Windows va Python 3.10 ijrosi NOT TESTED | GitHub Actions va platforma runnerlari | CI’da wheel install, testlar va platformaga xos xatolarni tuzatish |
+| Docker/Compose | COMPLETED | CI build, dashboard, worker, health, non-root va izolyatsiya | Production bahosi alohida | Docker Compose | [GitHub Actions 51659384389](https://github.com/NuraliyevAzizbek/webscan/actions/runs/51659384389) · `e97b05b` · 9/9 |
+| Linux, Windows va GitHub Actions | COMPLETED | Ubuntu, macOS, Windows va Python 3.10/3.13 | Har OS da barcha tashqi vositalar sinalmagan | GitHub Actions | [GitHub Actions 51659384389](https://github.com/NuraliyevAzizbek/webscan/actions/runs/51659384389) · `e97b05b` · 9/9 |
 | Tashqi multi-user deployment | PENDING | Loopback Django session va project RBAC | TLS reverse proxy, auth rate limit, secure cookies, alert, retention va key rotation operational siyosati | WSGI/HTTPS, gateway va monitoring | Tashqi HTTPS, login abuse, upload limit, DB va restore stress sinovi |
 | Tashqi paket nashri | PENDING | Tekshirilgan mahalliy sdist va wheel | Tashqi kanal yoki nashrga ruxsat berilmagan | Tanlangan reyestr va release workflow | Tasdiqlangan kanalga test nashri va qayta o‘rnatish |
 
-Dependency inventory: **COMPLETED** (joriy Python muhitini o‘qish va bounded JSON testlari); pip-audit tashqi advisory query **NOT TESTED**, Trivy tool runtime **NOT TESTED** (JSON import sinovdan o‘tgan).
+Dependency inventory: **COMPLETED** (joriy Python muhitini o‘qish va bounded JSON testlari); pip-audit tashqi advisory so‘rovi bajarildi, Pillow bo‘yicha muammo ochiq, Trivy tool runtime **NOT TESTED** (JSON import sinovdan o‘tgan).
 
 ## Master topshiriq bo‘yicha qamrov
 
@@ -60,4 +60,4 @@ Dependency inventory: **COMPLETED** (joriy Python muhitini o‘qish va bounded J
 | Risk | PARTIAL | Moslik allowlist bilan cheklangan. Har qoida uchun to‘liq CWE/OWASP/CVE va mustaqil tasdiq bo‘lmasa CVSS balli berilmaydi. Qo‘shimcha mosliklar uchun ekspert ko‘rigi va qarama-qarshi dalil fixturelari kerak. |
 | Yig‘ma hisobot | PARTIAL | Terminal, HTML, JSON, CSV, PDF, umumlashtirilgan history va compare bor. CSV/PDF va importda sahifa bo‘yicha interaktiv ko‘rinish yo‘q. Query yoki erkin matndagi noma’lum sirlarni to‘liq yashirish kafolatlanmaydi. |
 | Workspace | PARTIAL | Mavjud API orqali minimallashtirilgan import, RBAC, review, navbat va tarix mavjud. Har bir sahifaning xom viewer’i va masofaviy scanner worker qo‘shilmagan. Asl dalil lokal JSONda qoladi. Katta DB o‘zgarishi oldidan tasdiq talab qilinadi. |
-| O‘rnatish | PARTIAL | Joriy macOS va Python 3.13 mahalliy sinovi bor. Barcha vositalarning tashqi sayt runtime, boshqa OS, docker va tashqi paket nashri alohida. |
+| O‘rnatish | PARTIAL | Platformalararo CI va Docker smoke o‘tdi. Barcha vositalarning har OS dagi ijrosi va paketni tashqi registrga nashr qilish tasdiqlanmagan. |

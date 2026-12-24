@@ -6,7 +6,11 @@ Lokal loopback bilan SSLyze va Chromium ishladi. Alohida Chromium sinovida vaqti
 
 Avval saqlangan HTTPS eksportlari qayta skanersiz solishtirildi. 5/5 HTTP 200, 129 sahifa natijasi, 29 guruh, 16 origin natijasi, 0 xato, 94.385 s. JSON, HTML, PDF va CSV bo‘yicha 145 yozuv va eksport qilingan dalillar mos. 23 ta konfiguratsiya kuzatuvi takrorlarni ham o‘z ichiga oladi. Shaxsiy fayllar distributivga kiritilmaydi.
 
-GitHub Actions masofada bajarilmadi. LICENSE tanlanmagan. Quyidagi bo‘lim avvalgi versiyaga tegishli.
+[GitHub Actions 51659384389](https://github.com/NuraliyevAzizbek/webscan/actions/runs/51659384389) · `e97b05b` · 9/9. Ubuntu, Windows va macOS uchun Python 3.10/3.13 matritsasi, quality, extended-lab va Docker smoke o‘tdi. Chromium sandbox yoqilgan. Ubuntu tekshiruvida zarurat bo‘lsa faqat aniq executable uchun vaqtinchalik userns ruxsati beriladi. Python 3.10 da worker stdin uzatishi bitta communicate chaqiruvida bajariladi.
+
+Yakuniy lokal takrorlashda 309/309 test o‘tdi (19.46 s). Lokal HTTP javobidan PDF, CSV va HTML yaratildi. pip check muvaffaqiyatli, pip-audit esa 55 tashqi paket orasida bitta [Pillow advisory](SECURITY.md#pillow-1300) topdi. [MIT litsenziyasi](LICENSE) tasdiqlangan. Wheel va sdist tarkibidagi LICENSE repozitoriydagi nusxa bilan baytma-bayt tekshiriladi. Ommaviy nashr tasdiqlanmagan. `dist/release-final-1.1.1/` ichidagi RELEASE_NOTES.md da yig‘ish uchun ishlatilgan Git daraxti ko‘rsatiladi. Tag yaratishdan oldin aynan shu daraxtning commitida barcha 9 ta CI vazifasi o‘tishi shart.
+
+## Tarixiy natijalar · 1.1.0 va undan oldingi versiyalar
 
 # WebScan 1.1.0 release verification
 

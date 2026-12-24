@@ -1,5 +1,13 @@
 # Xavfsizlik siyosati
 
+## Pillow 13.0.0
+
+2026-12-25 kuni [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) va [CVE-2026-137940](https://www.cve.org/CVERecord?id=CVE-2026-137940) tekshirildi. GitHub 13.0.0 va undan eski versiyalarni ta’sirlangan deb ko‘rsatadi. Tuzatilgan versiya ko‘rsatilmagan. Lokal zanjir `webscan[pdf] → reportlab 4.5.1 → pillow 13.0.0`. Asosiy CLI ushbu qo‘shimchani talab qilmaydi.
+
+Maxsus tasvir ustida ImageMath butun sonli bo‘lish yoki qoldiq amalini bajarganda jarayon to‘xtashi mumkin. WebScan va o‘rnatilgan ReportLab Python kodida shu chaqiruv aniqlanmadi. Lokal PDF eksporti o‘tdi, lekin bu kutubxonadagi nuqsonni bartaraf etmaydi. PDF kerak bo‘lmasa, toza muhitda `pip install .` yoki `pip install ".[workspace]"` ishlating. Ishonchsiz tasvirlarni qayta ishlamang.
+
+O‘rnatilgan 55 ta tashqi paket versiyasi bo‘yicha pip-audit bitta advisory qaytardi. Istisno qo‘shilmadi. Mos tuzatish chiqqanda PDF eksporti, pip check va pip-audit qayta bajariladi. Ommaviy reliz tasdiqlanmagan.
+
 ## Zaiflik haqida xabar berish
 
 WebScan’ning o‘zida xavfsizlik muammosi topsangiz, loyiha egasiga avval shaxsiy kanal orqali yuboring. Loyiha GitHub’da joylashtirilgan va private vulnerability reporting yoqilgan bo‘lsa, `Security` bo‘limidagi xususiy xabar shaklidan foydalaning. Ushbu nusxada alohida xavfsizlik email manzili ko‘rsatilmagan.
@@ -42,7 +50,7 @@ Mahalliy session rejimi hostning loopback chegarasiga tayanadi. Internetda authe
 | SSRF va scope | Workspace import va HTML worker oqimida target so‘rovi yo‘q. CLI same-origin redirectni tekshiradi va avtomatik netrc login yubormaydi. DNS pinning va CIDR qoidalari PENDING. |
 | SQL injection va path traversal | Django ORM parametrlaridan foydalanadi. Workspace upload fayl nomi disk yo‘li sifatida ishlatilmaydi. Backup yangi katalog, oddiy fayl va kalit imzosini tekshiradi. |
 | Import va resurslar | Xom payload saqlanmaydi. Nmap custom XML DTD/entity, chuqur yoki katta element daraxti rad etiladi. Import hajmi, observation soni, multipart va SQLite navbati chegaralangan. |
-| Dependency va deploy | O‘rnatilgan runtime grafigi advisory auditdan o‘tkaziladi. Container image va platformalararo CI alohida NOT TESTED. |
+| Dependency va deploy | Docker smoke va platformalararo CI o‘tdi. Konteyner tarkibining alohida CVE auditi tasdiqlanmagan. |
 
 ## 0.7.0 audit chegarasi
 

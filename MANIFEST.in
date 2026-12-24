@@ -1,4 +1,5 @@
 include *.md
+include docs/images/cli.png docs/images/scanner.png docs/images/dashboard.png docs/images/finding.png docs/images/html-report.png
 include Dockerfile compose.yaml .dockerignore
 recursive-include tests/fixtures *.py
 include tests/browser_smoke.py tests/browser_smoke.mjs
