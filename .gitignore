@@ -92,3 +92,5 @@ webscan-tools/
 *.exe
 *.dylib
 *.so
+
+/ci-errors.txt

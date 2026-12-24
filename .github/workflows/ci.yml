@@ -98,6 +98,40 @@ jobs:
       - run: python -m pip install ".[dev,pdf,workspace,tls-lab,audit,browser]"
       - run: python -m pip check
       - run: python -m playwright install --with-deps chromium
+      - name: Check Chromium sandbox on Ubuntu
+        shell: bash
+        run: |
+          set -euo pipefail
+          probe() {
+            python - <<'PYTHON'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pw:
+              pw.chromium.launch(headless=True, chromium_sandbox=True).close()
+          PYTHON
+          }
+          log="$RUNNER_TEMP/chromium-launch.log"
+          if probe >"$log" 2>&1; then
+            echo "Chromium sandbox started without an AppArmor exception."
+            exit 0
+          fi
+          cat "$log"
+          grep -Eiq 'No usable sandbox|Failed to move to new namespace|user namespaces|zygote_host_impl_linux' "$log"
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+          mapfile -t shells < <(find "$HOME/.cache/ms-playwright" -type f \( -name chrome-headless-shell -o -name headless_shell \) -executable)
+          test "${#shells[@]}" = 1
+          binary="$(realpath "${shells[0]}")"
+          [[ "$binary" =~ ^/home/runner/\.cache/ms-playwright/chromium_headless_shell-[0-9]+/[a-zA-Z0-9_-]+/(chrome-headless-shell|headless_shell)$ ]]
+          grep -Fq "$binary" "$log"
+          profile="$RUNNER_TEMP/webscan-chromium.apparmor"
+          cat > "$profile" <<EOF
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile webscan-chromium "$binary" flags=(unconfined) {
+            userns,
+          }
+          EOF
+          sudo apparmor_parser -a "$profile"
+          probe
       - name: Verify local integration runtime
         env:
           WEBSCAN_REQUIRE_LOOPBACK: '1'
@@ -105,6 +139,14 @@ jobs:
         run: |
           python -c "import sslyze, playwright"
           python -m pytest tests/test_extended_integrations.py -q -rs -k "test_tls_real_optional_lab or test_browser_runtime_opt_in"
+
+      - name: Remove temporary Chromium namespace permission
+        if: always()
+        run: |
+          profile="$RUNNER_TEMP/webscan-chromium.apparmor"
+          if test -f "$profile"; then
+            sudo apparmor_parser -R "$profile"
+          fi
 
   container-smoke:
     runs-on: ubuntu-24.04

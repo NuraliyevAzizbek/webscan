@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import timedelta
 from time import monotonic
 
@@ -121,29 +122,33 @@ def _execute(job, should_stop: Callable[[], bool]):
         {"origin": job.target.origin, "declarations": job.declarations, "truncated": job.truncated}
     ).encode()
     deadline = monotonic() + job.timeout_seconds
-    with subprocess.Popen(
-        [sys.executable, "-m", "webscan.workspace.job_runner"],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        env={
-            key: os.environ[key]
-            for key in ("PATH", "PYTHONPATH", "SYSTEMROOT", "LANG", "LC_ALL")
-            if key in os.environ
-        },
-    ) as worker:
+    with (
+        subprocess.Popen(
+            [sys.executable, "-m", "webscan.workspace.job_runner"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env={
+                key: os.environ[key]
+                for key in ("PATH", "PYTHONPATH", "SYSTEMROOT", "LANG", "LC_ALL")
+                if key in os.environ
+            },
+        ) as worker,
+        ThreadPoolExecutor(max_workers=1) as io,
+    ):
         try:
+            # Python 3.10 da timeoutdan so‘ng stdin yozuvi davom etmasligi mumkin.
+            transfer = io.submit(worker.communicate, input=payload)
             while True:
                 if should_stop() or AssessmentJob.objects.filter(pk=job.pk, cancel_requested=True).exists():
                     return State.CANCELLED, "", None
                 remaining = deadline - monotonic()
                 if remaining <= 0:
                     return State.FAILED, "DEADLINE_EXCEEDED", None
-                try:
-                    output, _ = worker.communicate(input=payload, timeout=min(0.1, remaining))
+                done, _ = wait([transfer], timeout=min(0.1, remaining))
+                if done:
+                    output, _ = transfer.result()
                     break
-                except subprocess.TimeoutExpired:
-                    payload = None
             if worker.returncode or len(output) > 4 * 1024 * 1024:
                 return State.FAILED, "WORKER_OUTPUT_ERROR", None
             report = _safe_snapshot(decode_scan_report(output), job.target, "offline-html")

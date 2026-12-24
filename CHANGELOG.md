@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Python 3.10 da katta HTML topshirig‘i worker stdin oqimida qolib ketmasligi uchun uzatish bir marta bajariladi. Bekor qilish va deadline saqlandi.
+- Ubuntu CI Chromium sandboxini oldindan tekshiradi. AppArmor cheklovi aniqlansa, faqat sinov brauzeriga vaqtinchalik user namespace ruxsati beriladi.
+
 - Takroriy importda faol hisob va loyiha ruxsati qayta tekshiriladi. HTTP transporti dastlabki URL va kutish muddatini tekshiradi.
 - XML sitemap tuzilishiga chegara qo‘yildi. Eksport, diagnostika va tarixda maxfiy qiymatlarni yashirish kuchaytirildi.
 - CI’da Django migratsiyalari va alohida Chromium hamda SSLyze sinovlari tekshiriladi.

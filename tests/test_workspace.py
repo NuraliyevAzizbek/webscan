@@ -608,7 +608,9 @@ def test_asset_technology_signatures_preserve_only_canonical_labels(clients):
     assert all(token not in str(inventory) for token in ("PRIVATE_HOST", "PRIVATE_VERSION", "Apache"))
 
 
-def test_stale_jobs_and_partial_html_are_explicit(clients):
+def test_stale_jobs_and_partial_html_are_explicit(clients, monkeypatch):
+    import subprocess
+
     from webscan.workspace.jobs import run_next
     from webscan.workspace.models import AssessmentJob, Report
 
@@ -626,9 +628,23 @@ def test_stale_jobs_and_partial_html_are_explicit(clients):
     html = b'<img src="http://fixture.test/image">' * 401
     current = _job_upload(owner, target, html).json()
     assert current["truncated"] is True
+
+    # Katta kirish ma’lumoti bir necha kutish oralig‘ida ham bir marta uzatiladi.
+    communicate = subprocess.Popen.communicate
+    calls = []
+
+    def delayed_transfer(process, *args, **kwargs):
+        import time
+
+        calls.append(kwargs.get("timeout"))
+        time.sleep(0.2)
+        return communicate(process, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess.Popen, "communicate", delayed_transfer)
     assert run_next()
+    assert calls == [None]
     completed = owner.get(f"/api/jobs/{current['id']}/").json()
-    assert completed["state"] == "COMPLETED"
+    assert completed["state"] == "COMPLETED", completed["error_code"]
     report = Report.objects.get(scan_id=completed["scan"]).document
     assert report["dataset_complete"] is False
     assert report["module_coverage"]["html"].startswith("PARTIAL")
