@@ -1,0 +1,131 @@
+name: WebScan CI
+
+'on':
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+        python: ['3.10', '3.13']
+    env:
+      WEBSCAN_REQUIRE_LOOPBACK: '1'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install build frontend
+        run: python -m pip install build
+      - name: Build sdist and wheel
+        run: python -m build --outdir .ci-dist
+      - name: Install wheel with test, PDF and workspace dependencies
+        shell: python
+        run: |
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          wheel, = Path(".ci-dist").glob("webscan-*.whl")
+          requirement = f"webscan[dev,pdf,workspace] @ {wheel.resolve().as_uri()}"
+          subprocess.run([sys.executable, "-m", "pip", "install", requirement], check=True)
+      - name: Verify installed package
+        run: |
+          python -m pip check
+          python -c "import reportlab"
+          webscan --help
+          webscan version
+          webscan modules
+          webscan workspace retention-apply --help
+          webscan workspace import-batch --help
+          webscan workspace serve --help
+          webscan inspect-browser --help
+      - name: Check workspace and migrations
+        env:
+          DJANGO_SETTINGS_MODULE: webscan.workspace.settings
+          WEBSCAN_WORKSPACE_DB: ':memory:'
+          WEBSCAN_WORKSPACE_KEY: disposable-ci-test-only
+        run: |
+          python -m django check
+          python -m django makemigrations --check --dry-run
+      - name: Run unit and loopback integration tests
+        run: |
+          python -m coverage run -m pytest -q -rs -k "not test_tls_real_optional_lab and not test_browser_runtime_opt_in"
+          python -m coverage report
+
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install ".[quality]"
+      - name: Check syntax, workspace lint and formatting
+        run: |
+          ruff check --select E9,F src tests
+          ruff check --select E4,E7,E9,F,I src/webscan/workspace src/webscan/core/risk.py src/webscan/core/cvss.py src/webscan/core/standards.py src/webscan/utils/report_input.py tests/test_workspace.py tests/test_cvss.py tests/browser_smoke.py src/webscan/core/lab.py src/webscan/core/deadline.py src/webscan/modules/browser_capture.py tests/test_browser_capture.py tests/test_lab.py tests/test_release_audit.py src/webscan/reporting/privacy.py src/webscan/core/discovery.py
+          ruff format --check src/webscan/workspace src/webscan/core/risk.py src/webscan/core/cvss.py src/webscan/core/standards.py src/webscan/utils/report_input.py tests/test_workspace.py tests/test_cvss.py tests/browser_smoke.py src/webscan/core/lab.py src/webscan/core/deadline.py src/webscan/modules/browser_capture.py tests/test_browser_capture.py tests/test_lab.py tests/test_release_audit.py src/webscan/reporting/privacy.py src/webscan/core/discovery.py
+      - name: Type-check policy and privacy helpers
+        run: mypy --follow-imports=silent src/webscan/workspace/privacy.py src/webscan/workspace/backup.py src/webscan/core/risk.py src/webscan/core/cvss.py src/webscan/core/standards.py src/webscan/utils/report_input.py
+
+  extended-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
+      - run: python -m pip install ".[dev,pdf,workspace,tls-lab,audit,browser]"
+      - run: python -m pip check
+      - run: python -m playwright install --with-deps chromium
+      - name: Verify local integration runtime
+        env:
+          WEBSCAN_REQUIRE_LOOPBACK: '1'
+          WEBSCAN_RUN_BROWSER: '1'
+        run: |
+          python -c "import sslyze, playwright"
+          python -m pytest tests/test_extended_integrations.py -q -rs -k "test_tls_real_optional_lab or test_browser_runtime_opt_in"
+
+  container-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: docker compose -p webscan-ci build
+      - run: docker compose -p webscan-ci run --rm dashboard webscan workspace init --db /data/workspace.sqlite3
+      - run: docker compose -p webscan-ci up -d dashboard worker
+      - name: Check health, non-root and offline worker
+        run: |
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8766/api/health/; then break; fi
+            sleep 2
+          done
+          curl --fail http://127.0.0.1:8766/api/health/
+          test "$(docker compose -p webscan-ci exec -T dashboard id -u)" = 10001
+          test "$(docker compose -p webscan-ci exec -T worker id -u)" = 10001
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$(docker compose -p webscan-ci ps -q worker)")" = none
+      - name: Clean ephemeral CI containers
+        if: always()
+        run: docker compose -p webscan-ci down --volumes

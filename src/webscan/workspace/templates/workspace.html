@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebScan Workspace</title><link rel="stylesheet" href="/assets/workspace.css">
+<script src="/assets/workspace.js" defer></script></head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="layout">
+<aside>
+  <a href="#overview" class="brand">WebScan<span> Workspace</span></a>
+  <nav aria-label="Workspace">
+    <a href="#overview">Overview</a><a href="#projects">Projects</a><a href="#targets">Targets</a>
+    <a href="#lab">Local lab</a><a href="#jobs">Offline jobs</a><a href="#scans">Scan history</a><a href="#findings">Findings</a><a href="#compare">Scan comparison</a>
+    <a href="#notifications">Notifications</a><a href="#reports">Reports</a><a href="#modules">Scanner modules</a><a href="#integrations">External integrations</a>
+    <a href="#standards">Standards</a><a href="#audit">Audit</a><a href="#settings">Settings</a><a href="#health">System health</a>
+  </nav>
+</aside>
+<main id="content">
+  <header><h1 id="page-title" tabindex="-1">Overview</h1><div class="actions">
+    <button id="language" type="button" lang="uz">O‘zbekcha</button>
+    <button id="theme" type="button">Toggle theme</button>
+    <form action="/logout/" method="post">{% csrf_token %}<button type="submit">Sign out</button></form>
+  </div></header>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <section id="page" aria-labelledby="page-title"><p>Loading workspace…</p></section>
+  <noscript><p class="error">JavaScript is required to view workspace records.</p></noscript>
+</main>
+</div>
+</body>
+</html>

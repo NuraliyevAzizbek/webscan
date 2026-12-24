@@ -1,0 +1,35 @@
+services:
+  dashboard:
+    build: .
+    ports:
+      - "127.0.0.1:8766:8766"
+    volumes:
+      - workspace-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; assert urlopen('http://127.0.0.1:8766/api/health/', timeout=3).status == 200"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  worker:
+    build: .
+    command: ["webscan", "workspace", "work", "--db", "/data/workspace.sqlite3"]
+    network_mode: none
+    volumes:
+      - workspace-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 35s
+volumes:
+  workspace-data:

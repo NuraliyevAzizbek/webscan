@@ -1,0 +1,54 @@
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "webscan"
+version = "1.1.1"
+description = "Hybrid Web Vulnerability Scanner"
+readme = "README.md"
+requires-python = ">=3.10"
+classifiers = [
+    "Environment :: Console",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Security",
+]
+
+authors = [
+    {name = "Azizbek Nuraliyev"}
+]
+
+dependencies = [
+    "typer>=0.16",
+    "rich",
+    "requests",
+    "cryptography>=50"
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "coverage[toml]>=7"]
+pdf = ["reportlab>=4.2,<5"]
+workspace = ["Django>=5.2,<5.3", "djangorestframework>=3.16,<4"]
+quality = ["ruff", "mypy", "pip-audit"]
+browser = ["playwright>=1.48,<2"]
+audit = ["pip-audit>=2.7,<3"]
+tls-lab = ["sslyze>=7.0.1,<8"]
+
+[project.scripts]
+webscan = "webscan.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"webscan.workspace" = ["templates/*.html", "assets/*"]
+
+[tool.coverage.run]
+source = ["webscan"]
+
+[tool.coverage.report]
+show_missing = true
+
+[tool.ruff]
+line-length = 110

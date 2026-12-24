@@ -1,0 +1,10 @@
+include *.md
+include Dockerfile compose.yaml .dockerignore
+recursive-include tests/fixtures *.py
+include tests/browser_smoke.py tests/browser_smoke.mjs
+include tests/benchmark_workspace.py
+
+recursive-include tests *.py *.mjs
+recursive-include .github/workflows *.yml
+
+exclude MASTER_PLAN.md PROGRESS.md AGENTS.md

@@ -1,0 +1,14 @@
+*
+!Dockerfile
+!pyproject.toml
+!README.md
+!MANIFEST.in
+!src
+!src/**
+**/__pycache__
+**/*.pyc
+**/*.egg-info
+**/.env*
+**/*.key
+**/*.sqlite*
+**/*.har
